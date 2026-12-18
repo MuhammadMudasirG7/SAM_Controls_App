@@ -13,13 +13,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { translations, getGlobalLang, subscribeLang } from '../../../i18n';
+import AttendanceRequestModal from '../AttendanceRequestModal';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function AttendanceScreen({
     onBack,
     employeeId = 'EMP-10482',
-    serverAddress = 'http://192.168.100.199:8081',
+    serverAddress = 'http://192.168.1.11:8081',
     userCity = 'Multan',
     onNavigateHome,
     onNavigateToAttendance,
@@ -30,6 +31,7 @@ export default function AttendanceScreen({
     const [activeTab, setActiveTab] = useState('daily');
     const [monthOffset, setMonthOffset] = useState(0); 
     const [isFilterVisible, setIsFilterVisible] = useState(false);
+    const [isReqModalVisible, setIsReqModalVisible] = useState(false); // Attendance Request Modal State
     const [selectedFilters, setSelectedFilters] = useState([]);
 
     const [allLogs, setAllLogs] = useState([]);
@@ -51,7 +53,7 @@ export default function AttendanceScreen({
         return () => unsubscribe();
     }, []);
 
-    const t = translations[currentLang];
+    const t = translations[currentLang] || translations.en;
     const isRtl = currentLang === 'ur' || currentLang === 'ar';
 
     const FILTER_TYPES = [
@@ -260,9 +262,22 @@ export default function AttendanceScreen({
                     <Ionicons name={isRtl ? "chevron-forward" : "chevron-back"} size={20} color="#344054" />
                 </TouchableOpacity>
                 <Text style={styles.navBarHeadingCenterTitle}>{t.attendanceScreenTitle}</Text>
-                <TouchableOpacity style={styles.headerRightFilterIconButton} onPress={() => setIsFilterVisible(true)}>
-                    <Ionicons name="filter-outline" size={20} color="#344054" />
-                </TouchableOpacity>
+                
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    {/* Attendance Request Button */}
+                    <TouchableOpacity 
+                        style={{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: '#E6F4F1', borderRadius: 8, marginHorizontal: 8 }}
+                        onPress={() => setIsReqModalVisible(true)}
+                    >
+                        <Text style={{ color: '#0B6655', fontWeight: '600', fontSize: 11 }}>
+                            {currentLang === 'ur' ? '+ درخواست' : '+ Request'}
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.headerRightFilterIconButton} onPress={() => setIsFilterVisible(true)}>
+                        <Ionicons name="filter-outline" size={20} color="#344054" />
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <View style={styles.segmentTabSelectorOuterContainer}>
@@ -311,7 +326,6 @@ export default function AttendanceScreen({
                                             const hasCheckedOut = !!session.checkOutTime;
                                             return (
                                                 <View key={session.id || idx}>
-                                                    {/* Check-In Row */}
                                                     <View style={[styles.timelineTimelineRowBlockNode, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                                                         <View style={[styles.vectorVerticalLineTrackColumnAxis, { [isRtl ? 'marginLeft' : 'marginRight']: 12, [isRtl ? 'marginRight' : 'marginLeft']: 0 }]}>
                                                             <View style={styles.vectorStatusMarkerCircleNodeElement}>
@@ -328,7 +342,6 @@ export default function AttendanceScreen({
                                                         </View>
                                                     </View>
 
-                                                    {/* Check-Out Row */}
                                                     <View style={[styles.timelineTimelineRowBlockNode, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                                                         <View style={[styles.vectorVerticalLineTrackColumnAxis, { [isRtl ? 'marginLeft' : 'marginRight']: 12, [isRtl ? 'marginRight' : 'marginLeft']: 0 }]}>
                                                             <View style={styles.vectorStatusMarkerCircleNodeElement}>
@@ -413,22 +426,31 @@ export default function AttendanceScreen({
                 </TouchableOpacity>
             </Modal>
 
+            {/* Attendance Request Modal Component Integration */}
+            <AttendanceRequestModal
+                visible={isReqModalVisible}
+                onClose={() => setIsReqModalVisible(false)}
+                employeeId={employeeId}
+                serverAddress={serverAddress}
+                onSuccess={fetchAttendanceLogs}
+            />
+
             <View style={[styles.bottomTabStickyNavBarContainer, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                 <TouchableOpacity style={styles.tabBarItemActionLink} onPress={onNavigateHome}>
                     <Ionicons name="home" size={22} color="#98A2B3" />
-                    <Text style={styles.tabBarItemLabelText}>Home</Text>
+                    <Text style={styles.tabBarItemLabelText}>{t.navHome}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBarItemActionLink} onPress={onNavigateToAttendance}>
                     <Ionicons name="calendar" size={22} color="#0B6655" />
-                    <Text style={[styles.tabBarItemLabelText, { color: '#0B6655' }]}>Attendance</Text>
+                    <Text style={[styles.tabBarItemLabelText, { color: '#0B6655' }]}>{t.navAttendance}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBarItemActionLink} onPress={onNavigateToLeave}>
                     <Ionicons name="document-text" size={22} color="#98A2B3" />
-                    <Text style={styles.tabBarItemLabelText}>Leave</Text>
+                    <Text style={styles.tabBarItemLabelText}>{t.navLeave}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBarItemActionLink} onPress={onNavigateToProfile}>
                     <Ionicons name="person" size={22} color="#98A2B3" />
-                    <Text style={styles.tabBarItemLabelText}>Profile</Text>
+                    <Text style={styles.tabBarItemLabelText}>{t.navProfile}</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -478,22 +500,22 @@ const styles = StyleSheet.create({
     miniStatsBoxHeaderLabel: { fontSize: 12, color: '#667085', fontWeight: '500' },
     miniStatsBoxValueLargeMain: { fontSize: 18, fontWeight: '700', color: '#101828', marginTop: 4 },
     attendanceLogsListMainBlockFrame: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#EEF0F2', overflow: 'hidden' },
-    attendanceLogListItemRowNode: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderColor: '#F2F4F7' },
-    listItemLeftLabelsBlockColumn: {},
+    attendanceLogListItemRowNode: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#EEF0F2' },
+    listItemLeftLabelsBlockColumn: { flex: 1 },
     listItemDateStringLabelText: { fontSize: 14, fontWeight: '700', color: '#101828' },
     listItemDayStringLabelText: { fontSize: 12, color: '#667085', marginTop: 2 },
     listItemRightBadgesBlockRow: { alignItems: 'flex-end' },
-    listItemStatusCapsuleBadge: { backgroundColor: '#ECFDF3', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, marginBottom: 4 },
+    listItemStatusCapsuleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#ECFDF3', marginBottom: 4 },
     listItemStatusCapsuleBadgeText: { fontSize: 11, fontWeight: '600', color: '#027A48' },
-    listItemTotalHoursDurationTextValue: { fontSize: 12, color: '#475467', fontWeight: '600' },
+    listItemTotalHoursDurationTextValue: { fontSize: 13, fontWeight: '600', color: '#344054' },
     modalFilterOverlayDismissBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    bottomSheetFilterWindowContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: 400 },
-    bottomSheetHeaderCenterIndicatorLineBar: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#D0D5DD', alignSelf: 'center', marginBottom: 16 },
-    bottomSheetMainHeadingTitleText: { fontSize: 18, fontWeight: '700', color: '#101828', marginBottom: 12 },
-    checkboxFilterRowOptionLink: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+    bottomSheetFilterWindowContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '60%' },
+    bottomSheetHeaderCenterIndicatorLineBar: { width: 40, height: 4, backgroundColor: '#D0D5DD', borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
+    bottomSheetMainHeadingTitleText: { fontSize: 18, fontWeight: '700', color: '#101828', marginBottom: 10 },
+    checkboxFilterRowOptionLink: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F2F4F7' },
     checkboxSquareBoxBorderOutline: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: '#D0D5DD' },
     checkboxSquareBoxActiveStateColor: { backgroundColor: '#0B6655', borderColor: '#0B6655' },
-    bottomTabStickyNavBarContainer: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 60, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#EAECF0', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
-    tabBarItemActionLink: { alignItems: 'center', justifyContent: 'center' },
-    tabBarItemLabelText: { fontSize: 10, color: '#98A2B3', marginTop: 2, fontWeight: '500' }
+    bottomTabStickyNavBarContainer: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 68, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderColor: '#EAECF0', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingBottom: 10, zIndex: 100 },
+    tabBarItemActionLink: { flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'column' },
+    tabBarItemLabelText: { fontSize: 11, color: '#98A2B3', marginTop: 4, fontWeight: '600', textAlign: 'center' }
 });

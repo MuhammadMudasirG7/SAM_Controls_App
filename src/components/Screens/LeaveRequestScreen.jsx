@@ -18,6 +18,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { translations, getGlobalLang, subscribeLang } from '../../../i18n';
 
 import EmployeeNotificationsScreen from './EmployeeNotificationsScreen';
+import CustomDatePicker from '../reuseableComponens/CustomDatePicker';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -278,15 +279,28 @@ export default function LeaveRequestScreen({
                         </TouchableOpacity>
                         {errors.type && <Text style={[styles.fieldErrorMessageDisclaimerText, { textAlign: isRtl ? 'right' : 'left' }]}>{t.chooseLeaveTypeError}</Text>}
 
+                        {/* Custom Date Pickers Row */}
                         <View style={[styles.doubleInputRowLayoutContainer, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                             <View style={{ flex: 1, [isRtl ? 'marginLeft' : 'marginRight']: 6 }}>
-                                <Text style={[styles.inputFieldSectionHeaderLabel, { textAlign: isRtl ? 'right' : 'left' }]}>{t.fromDateLabel} <Text style={{ color: '#D92D20' }}>*</Text></Text>
-                                <TextInput style={[styles.textInputBoxNodeItem, { textAlign: isRtl ? 'right' : 'left' }, errors.from && styles.inputFieldErrorOutlineColor]} placeholder="YYYY-MM-DD" placeholderTextColor="#98A2B3" value={fromDate} onChangeText={setFromDate} />
+                                <CustomDatePicker
+                                    label={`${t.fromDateLabel} *`}
+                                    selectedDate={fromDate}
+                                    onSelectDate={(date) => {
+                                        setFromDate(date);
+                                        setErrors(prev => ({ ...prev, from: false }));
+                                    }}
+                                />
                                 {errors.from && <Text style={[styles.fieldErrorMessageDisclaimerText, { textAlign: isRtl ? 'right' : 'left' }]}>{t.chooseFromDateError}</Text>}
                             </View>
                             <View style={{ flex: 1, [isRtl ? 'marginRight' : 'marginLeft']: 6 }}>
-                                <Text style={[styles.inputFieldSectionHeaderLabel, { textAlign: isRtl ? 'right' : 'left' }]}>{t.toDateLabel} <Text style={{ color: '#D92D20' }}>*</Text></Text>
-                                <TextInput style={[styles.textInputBoxNodeItem, { textAlign: isRtl ? 'right' : 'left' }, errors.to && styles.inputFieldErrorOutlineColor]} placeholder="YYYY-MM-DD" placeholderTextColor="#98A2B3" value={toDate} onChangeText={setToDate} />
+                                <CustomDatePicker
+                                    label={`${t.toDateLabel} *`}
+                                    selectedDate={toDate}
+                                    onSelectDate={(date) => {
+                                        setToDate(date);
+                                        setErrors(prev => ({ ...prev, to: false }));
+                                    }}
+                                />
                                 {errors.to && <Text style={[styles.fieldErrorMessageDisclaimerText, { textAlign: isRtl ? 'right' : 'left' }]}>{t.chooseToDateError}</Text>}
                             </View>
                         </View>
@@ -479,45 +493,44 @@ const styles = StyleSheet.create({
     inputFieldErrorOutlineColor: { borderColor: '#D92D20' },
     fieldErrorMessageDisclaimerText: { color: '#D92D20', fontSize: 11, fontWeight: '600', marginTop: 4, paddingLeft: 2 },
     doubleInputRowLayoutContainer: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginTop: 2 },
-    textInputBoxNodeItem: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 10, height: 46, paddingHorizontal: 14, fontSize: 14, fontWeight: '500', color: '#101828', width: '100%' },
     toggleRowCardBlockContainer: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#EEF0F2', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
     toggleCardLeftBlockTextContent: { flex: 1, paddingRight: 10 },
     toggleCardLabelTitleText: { fontSize: 14, fontWeight: '700', color: '#101828' },
-    toggleCardSubDescriptionLabelText: { fontSize: 12, color: '#667085', marginTop: 3, fontWeight: '500' },
+    toggleCardSubDescriptionLabelText: { fontSize: 11, color: '#667085', marginTop: 2 },
     totalDaysCardBoxContainer: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#EEF0F2', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-    totalDaysNumericDisplayValueValue: { fontSize: 16, fontWeight: '800', color: '#101828', width: 24, textAlign: 'right' },
-    textAreaBoxNodeContainer: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 12, padding: 12, minHeight: 90 },
-    textAreaInputFieldElement: { fontSize: 14, fontWeight: '500', color: '#101828', textAlignVertical: 'top', padding: 0 },
-    textAreaCharacterCounterMetricLabel: { fontSize: 11, color: '#98A2B3', marginTop: 6 },
+    totalDaysNumericDisplayValueValue: { fontSize: 18, fontWeight: '800', color: '#0B6655' },
+    textAreaBoxNodeContainer: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 10, padding: 12, marginTop: 2 },
+    textAreaInputFieldElement: { fontSize: 14, color: '#101828', height: 80, textAlignVertical: 'top' },
+    textAreaCharacterCounterMetricLabel: { fontSize: 11, color: '#98A2B3', marginTop: 4 },
     attachedFileIndicatorRowBox: { flexDirection: 'row', backgroundColor: '#F2F4F7', borderRadius: 10, padding: 12, alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
-    attachedFileIndicatorRowBoxText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#344054', marginRight: 8 },
+    attachedFileIndicatorRowBoxText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#344054' },
     doubleButtonRowLayoutContainer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-    mediaPickerSquareActionButton: { flex: 1, flexDirection: 'row', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 10, height: 44, justifyContent: 'center', alignItems: 'center', marginHorizontal: 4 },
+    mediaPickerSquareActionButton: { flex: 1, height: 44, borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 10, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', marginHorizontal: 4 },
     mediaPickerSquareActionButtonText: { fontSize: 13, fontWeight: '600', color: '#344054' },
-    mediaAttachmentFormatMutedDisclaimerNote: { fontSize: 11, color: '#667085', marginTop: 6 },
-    primaryActionButtonNodeFixedSubmit: { backgroundColor: '#0B6655', borderRadius: 10, height: 48, justifyContent: 'center', alignItems: 'center', marginTop: 22 },
-    primaryActionButtonNodeFixedSubmitTextLabel: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+    mediaAttachmentFormatMutedDisclaimerNote: { fontSize: 11, color: '#98A2B3', marginTop: 6 },
+    primaryActionButtonNodeFixedSubmit: { backgroundColor: '#0B6655', height: 48, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginTop: 20 },
+    primaryActionButtonNodeFixedSubmitTextLabel: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
     leaveBalanceGridsListWrapperContainer: { width: '100%' },
     leaveYearTimelineHeaderMutedLabel: { fontSize: 12, color: '#667085', fontWeight: '500', marginBottom: 12 },
-    balanceDataFloatingCardContainer: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#EAECF0' },
-    balanceCardHeaderRowLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-    balanceCardMainTitleHeader: { fontSize: 14, fontWeight: '700', color: '#101828' },
-    balanceCardFractionRatioValue: { fontSize: 14, fontWeight: '700', color: '#0B6655' },
-    progressHorizontalTrackBarBackground: { height: 6, backgroundColor: '#F2F4F7', borderRadius: 3, overflow: 'hidden', marginBottom: 12, position: 'relative' },
-    progressHorizontalActiveIndicatorFillerColorBar: { height: '100%', borderRadius: 3, position: 'absolute' },
-    balanceCardGridFooterMetricsRow: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#F2F4F7', paddingTop: 8 },
-    footerMetricLabel: { fontSize: 11, color: '#667085' },
+    balanceDataFloatingCardContainer: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#EEF0F2' },
+    balanceCardHeaderRowLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+    balanceCardMainTitleHeader: { fontSize: 15, fontWeight: '700', color: '#101828' },
+    balanceCardFractionRatioValue: { fontSize: 15, fontWeight: '700', color: '#101828' },
+    progressHorizontalTrackBarBackground: { height: 8, backgroundColor: '#F2F4F7', borderRadius: 4, overflow: 'hidden', position: 'relative', marginBottom: 14 },
+    progressHorizontalActiveIndicatorFillerColorBar: { height: '100%', position: 'absolute', top: 0, borderRadius: 4 },
+    balanceCardGridFooterMetricsRow: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: '#F2F4F7', paddingTop: 10 },
+    footerMetricLabel: { fontSize: 11, color: '#667085', fontWeight: '500' },
     footerMetricValue: { fontSize: 13, fontWeight: '700', color: '#101828', marginTop: 2 },
-    modalFilterOverlayDismissBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    bottomSheetFilterWindowContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 30 },
+    bottomSheetFilterWindowContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, position: 'absolute', bottom: 0, left: 0, right: 0 },
+    modalFilterOverlayDismissBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
     bottomSheetHeaderCenterIndicatorLineBar: { width: 36, height: 4, backgroundColor: '#EAECF0', borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
     bottomSheetMainHeadingTitleText: { fontSize: 16, fontWeight: '700', color: '#101828', marginBottom: 12, textAlign: 'center' },
-    searchBarContainerBoxFrame: { flexDirection: 'row', backgroundColor: '#F2F4F7', borderRadius: 10, height: 40, alignItems: 'center', paddingHorizontal: 12, marginBottom: 10 },
+    searchBarContainerBoxFrame: { flexDirection: 'row', backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#EAECF0', borderRadius: 8, height: 38, alignItems: 'center', paddingHorizontal: 10 },
     searchBarInputElementField: { flex: 1, fontSize: 13, color: '#101828' },
-    leaveTypeSelectionListItemRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F2F4F7' },
+    leaveTypeSelectionListItemRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderColor: '#F2F4F7' },
     colorDotBadgeIndicatorMarker: { width: 10, height: 10, borderRadius: 5 },
     leaveTypeNameStringHeader: { fontSize: 14, fontWeight: '600', color: '#101828' },
-    leaveTypeSubMetricsDescriptionText: { fontSize: 12, color: '#667085', marginTop: 2 },
+    leaveTypeSubMetricsDescriptionText: { fontSize: 11, color: '#667085', marginTop: 2 },
     bottomTabStickyNavBarContainer: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 68, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderColor: '#EAECF0', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingBottom: 10, zIndex: 100 },
     tabBarItemActionLink: { flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'column' },
     tabBarItemLabelText: { fontSize: 11, color: '#98A2B3', marginTop: 4, fontWeight: '600', textAlign: 'center' }

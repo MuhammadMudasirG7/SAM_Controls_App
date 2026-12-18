@@ -17,13 +17,6 @@ import { translations, getGlobalLang, subscribeLang } from '../../../i18n';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const TARGET_SITE = {
-    latitude: 30.20323,
-    longitude: 71.51481,
-    name: "Madni Park, Gulshan Town",
-    address: "New Multan, Multan, Pakistan"
-};
-
 function calculateDistance(lat1, lon1, lat2, lon2) {
     const R = 6371e3;
     const phi1 = (lat1 * Math.PI) / 180;
@@ -46,9 +39,18 @@ export default function CheckInScreen({ onBack, employeeId, serverAddress }) {
     const [gpsAccuracy, setGpsAccuracy] = useState(0);
     const [punchTime, setPunchTime] = useState('--:--');
     const [currentCoordinates, setCurrentCoordinates] = useState(null);
+    const [targetSite, setTargetSite] = useState({
+        latitude: 30.20323,
+        longitude: 71.51481,
+        name: "Madni Park, Gulshan Town",
+        address: "New Multan, Multan, Pakistan",
+        boundaryRadius: 500
+    });
     
     const appStateRef = useRef(AppState.currentState);
     const radarPulse = useRef(new Animated.Value(0)).current;
+
+    const cleanBaseUrl = (serverAddress || 'http://192.168.100.199:8081').replace(/\/+$/, '');
 
     useEffect(() => {
         const unsubscribe = subscribeLang((newLang) => {
@@ -74,6 +76,28 @@ export default function CheckInScreen({ onBack, employeeId, serverAddress }) {
     const initLocationCheck = async () => {
         setViewState('loading');
         try {
+            // 1. Fetch Admin Synced Locations from Backend first
+            let activeTarget = targetSite;
+            try {
+                const res = await fetch(`${cleanBaseUrl}/api/admin/locations`);
+                const json = await res.json();
+                if (json.success && json.locations && json.locations.length > 0) {
+                    const loc = json.locations[0]; // Pick primary admin location
+                    const displayName = currentLang === 'ur' ? (loc.urduName || loc.name) : currentLang === 'ar' ? (loc.arabicName || loc.name) : loc.name;
+                    activeTarget = {
+                        latitude: loc.latitude,
+                        longitude: loc.longitude,
+                        name: displayName,
+                        address: `${loc.city || ''}, ${loc.country || 'Pakistan'}`,
+                        boundaryRadius: loc.boundaryRadius || 500
+                    };
+                    setTargetSite(activeTarget);
+                }
+            } catch (err) {
+                console.log("Using fallback target site due to network error", err);
+            }
+
+            // 2. Check GPS permissions
             let { status } = await Location.getForegroundPermissionsAsync();
             if (status !== 'granted') {
                 const askPermission = await Location.requestForegroundPermissionsAsync();
@@ -105,12 +129,12 @@ export default function CheckInScreen({ onBack, employeeId, serverAddress }) {
             const distance = calculateDistance(
                 location.coords.latitude,
                 location.coords.longitude,
-                TARGET_SITE.latitude,
-                TARGET_SITE.longitude
+                activeTarget.latitude,
+                activeTarget.longitude
             );
             setDistanceAway(distance);
 
-            if (distance <= 500) {
+            if (distance <= activeTarget.boundaryRadius) {
                 setViewState('within_range');
             } else {
                 setViewState('low_accuracy');
@@ -138,8 +162,6 @@ export default function CheckInScreen({ onBack, employeeId, serverAddress }) {
         setViewState('submitting');
 
         try {
-            const cleanBaseUrl = (serverAddress || 'http://192.168.100.199:8081').replace(/\/+$/, '');
-
             const response = await fetch(`${cleanBaseUrl}/api/attendance/punch`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -296,21 +318,21 @@ export default function CheckInScreen({ onBack, employeeId, serverAddress }) {
 
                 <View style={[styles.workSiteWhiteInformationCardBox, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                     <View style={[styles.workSiteCardLeftBlockRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                        <View style={[styles.fileIconBadgeContainerSpace, { [isRtl ? 'marginLeft' : 'marginRight']: 12, [isRtl ? 'marginRight' : 'marginLeft']: 0 }]}>
+                        <View style={[styles.fileIconBadgeContainerSpace, { [isRtl ? 'marginLeft' : 'marginRight']: 12 }]}>
                             <Ionicons name="document-text-outline" size={20} color="#0B6655" />
                         </View>
                         <View style={[styles.workSiteDetailsTextContent, { alignItems: isRtl ? 'flex-end' : 'flex-start' }]}>
                             <Text style={styles.workSiteLabelHeader}>{t.workSite || 'Work Site'}</Text>
-                            <Text style={[styles.workSiteRealNameTitle, { textAlign: isRtl ? 'right' : 'left' }]}>{TARGET_SITE.name}</Text>
-                            <Text style={[styles.workSiteAddressStringLabel, { textAlign: isRtl ? 'right' : 'left' }]}>{TARGET_SITE.address}</Text>
+                            <Text style={[styles.workSiteRealNameTitle, { textAlign: isRtl ? 'right' : 'left' }]}>{targetSite.name}</Text>
+                            <Text style={[styles.workSiteAddressStringLabel, { textAlign: isRtl ? 'right' : 'left' }]}>{targetSite.address}</Text>
                             <Text style={[styles.gpsAccuracyRealTimeMetricsMetaText, { textAlign: isRtl ? 'right' : 'left' }]}>
                                 {typeof t.distanceAwayMeta === 'function' 
                                     ? t.distanceAwayMeta(Math.round(distanceAway), Math.round(gpsAccuracy)) 
-                                    : `Distance: ${Math.round(distanceAway)}m · ±${Math.round(gpsAccuracy)}m accuracy`}
+                                    : `Distance: ${Math.round(distanceAway)}m (Max: ${targetSite.boundaryRadius}m) · ±${Math.round(gpsAccuracy)}m accuracy`}
                             </Text>
                         </View>
                     </View>
-                    <Ionicons name="navigate-outline" size={18} color="#0B6655" style={[styles.navigationArrowCompassIcon, { [isRtl ? 'marginRight' : 'marginLeft']: 0, [isRtl ? 'marginLeft' : 'marginRight']: 2 }]} />
+                    <Ionicons name="navigate-outline" size={18} color="#0B6655" style={[styles.navigationArrowCompassIcon, { [isRtl ? 'marginLeft' : 'marginRight']: 2 }]} />
                 </View>
 
                 <View style={styles.actionFixedFooterButtonsContainer}>

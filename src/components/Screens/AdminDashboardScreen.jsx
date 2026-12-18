@@ -9,7 +9,10 @@ import {
     Alert,
     Image,
     Platform,
-    RefreshControl
+    RefreshControl,
+    Modal,
+    TextInput,
+    Dimensions
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -17,6 +20,7 @@ import EmployeeDetailScreen from './EmployeeDetailScreen';
 import AdminNotificationsScreen from './AdminNotificationsScreen';
 import { translations, getGlobalLang, subscribeLang } from '../../../i18n';
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PLACEHOLDER_AVATAR = 'https://via.placeholder.com/150';
 
 export default function AdminDashboardScreen({
@@ -34,6 +38,19 @@ export default function AdminDashboardScreen({
 
     const [currentAdminView, setCurrentAdminView] = useState('dashboard_main'); 
     const [selectedEmployee, setSelectedEmployee] = useState(null);
+
+    // Add Location & Free Selector States
+    const [isAddLocModalVisible, setIsAddLocModalVisible] = useState(false);
+    const [isCityPickerVisible, setIsCityPickerVisible] = useState(false);
+    
+    const [locNameEn, setLocNameEn] = useState('');
+    const [locNameUr, setLocNameUr] = useState('');
+    const [locNameAr, setLocNameAr] = useState('');
+    const [locCity, setLocCity] = useState('');
+    const [locCountry, setLocCountry] = useState('Pakistan');
+    const [locLat, setLocLat] = useState('30.1575');
+    const [locLng, setLocLng] = useState('71.5249');
+    const [locRadius, setLocRadius] = useState('500');
 
     const cleanBaseUrl = serverAddress ? serverAddress.replace(/\/+$/, '') : 'http://192.168.100.199:8081';
 
@@ -111,6 +128,57 @@ export default function AdminDashboardScreen({
             }
         } catch (err) {
             console.log("Error fetching admin leave notifications:", err);
+        }
+    };
+
+    const handleSelectCityPreset = (cityName, lat, lng, urduTitle, arabicTitle) => {
+        setLocCity(cityName);
+        setLocLat(String(lat));
+        setLocLng(String(lng));
+        setLocNameEn(`${cityName} Main Office`);
+        setLocNameUr(urduTitle);
+        setLocNameAr(arabicTitle);
+
+        setIsCityPickerVisible(false);
+        setIsAddLocModalVisible(true);
+    };
+
+    const handleSaveNewLocation = async () => {
+        if (!locNameEn || !locCity || !locLat || !locLng) {
+            Alert.alert("Error", "Please fill in all required location details.");
+            return;
+        }
+
+        try {
+            const res = await fetch(`${cleanBaseUrl}/api/admin/locations`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: locNameEn,
+                    urduName: locNameUr,
+                    arabicName: locNameAr,
+                    city: locCity,
+                    country: locCountry,
+                    latitude: Number(locLat),
+                    longitude: Number(locLng),
+                    boundaryRadius: Number(locRadius) || 500,
+                    code: locNameEn.substring(0, 3).toUpperCase() + Math.floor(Math.random() * 90 + 10)
+                })
+            });
+            const json = await res.json();
+            if (json.success) {
+                Alert.alert("Success", "New geofenced location added successfully!");
+                setIsAddLocModalVisible(false);
+                setLocNameEn('');
+                setLocNameUr('');
+                setLocNameAr('');
+                setLocCity('');
+                fetchLocations();
+            } else {
+                Alert.alert("Error", json.message || "Failed to add location.");
+            }
+        } catch (err) {
+            Alert.alert("Error", "Network request failed.");
         }
     };
 
@@ -376,31 +444,49 @@ export default function AdminDashboardScreen({
                 {/* GEOFENCES TAB */}
                 {activeTab === 'locations' && (
                     <View style={[styles.tabContentContainer, { alignItems: isRtl ? 'flex-end' : 'flex-start' }]}>
-                        <Text style={[styles.sectionHeaderTitle, { textAlign: isRtl ? 'right' : 'left' }]}>{t.geoWorkLocations}</Text>
-                        <Text style={[styles.sectionHeaderSubtitle, { textAlign: isRtl ? 'right' : 'left' }]}>{t.geoWorkSub}</Text>
+                        <View style={[styles.geofenceHeaderRowTop, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                            <View style={{ flex: 1, alignItems: isRtl ? 'flex-end' : 'flex-start' }}>
+                                <Text style={[styles.sectionHeaderTitle, { textAlign: isRtl ? 'right' : 'left' }]}>{t.geoWorkLocations}</Text>
+                                <Text style={[styles.sectionHeaderSubtitle, { textAlign: isRtl ? 'right' : 'left', marginBottom: 0 }]}>{t.geoWorkSub}</Text>
+                            </View>
+                            <TouchableOpacity 
+                                style={styles.addLocationPrimaryBtn}
+                                onPress={() => setIsCityPickerVisible(true)}
+                            >
+                                <Ionicons name="location-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                <Text style={styles.addLocationBtnText}>Add Location</Text>
+                            </TouchableOpacity>
+                        </View>
 
                         {safeLocations.length === 0 ? (
-                            <View style={styles.emptyStateContainer}>
+                            <View style={styles.emptyStateContainerCard}>
                                 <Ionicons name="location-outline" size={36} color="#98A2B3" />
                                 <Text style={styles.emptyStateText}>{t.noLocations}</Text>
                             </View>
                         ) : (
-                            safeLocations.map((loc) => (
-                                <View key={loc._id || loc.id} style={styles.locationItemCard}>
-                                    <View style={[styles.locationHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                                        <View style={styles.locationIconFrame}>
-                                            <Ionicons name="business-outline" size={18} color="#0B6655" />
+                            <View style={{ width: '100%', marginTop: 16 }}>
+                                {safeLocations.map((loc) => {
+                                    const displayName = currentLang === 'ur' ? (loc.urduName || loc.name) : currentLang === 'ar' ? (loc.arabicName || loc.name) : loc.name;
+                                    return (
+                                        <View key={loc._id || loc.id} style={styles.locationItemCard}>
+                                            <View style={[styles.locationHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                                                <View style={styles.locationIconFrame}>
+                                                    <Ionicons name="business-outline" size={18} color="#0B6655" />
+                                                </View>
+                                                <View style={{ flex: 1, [isRtl ? 'marginRight' : 'marginLeft']: 12, alignItems: isRtl ? 'flex-end' : 'flex-start' }}>
+                                                    <Text style={styles.locationNameText}>{displayName} ({loc.code})</Text>
+                                                    <Text style={styles.locationCoordinatesText}>Lat: {loc.latitude?.toFixed(4)}, Lng: {loc.longitude?.toFixed(4)}</Text>
+                                                    {loc.urduName && <Text style={styles.locSubLangText}>اردو: {loc.urduName}</Text>}
+                                                    {loc.arabicName && <Text style={styles.locSubLangText}>العربية: {loc.arabicName}</Text>}
+                                                </View>
+                                                <View style={styles.radiusTag}>
+                                                    <Text style={styles.radiusTagText}>{loc.boundaryRadius || 500}m</Text>
+                                                </View>
+                                            </View>
                                         </View>
-                                        <View style={{ flex: 1, [isRtl ? 'marginRight' : 'marginLeft']: 12, alignItems: isRtl ? 'flex-end' : 'flex-start' }}>
-                                            <Text style={styles.locationNameText}>{loc.name} ({loc.code})</Text>
-                                            <Text style={styles.locationCoordinatesText}>City: {loc.city || 'Multan'}</Text>
-                                        </View>
-                                        <View style={styles.radiusTag}>
-                                            <Text style={styles.radiusTagText}>{loc.boundaryRadius || 500}m</Text>
-                                        </View>
-                                    </View>
-                                </View>
-                            ))
+                                    );
+                                })}
+                            </View>
                         )}
                     </View>
                 )}
@@ -455,6 +541,102 @@ export default function AdminDashboardScreen({
                     </View>
                 )}
             </ScrollView>
+
+            {/* CITY / LOCATION SELECTOR MODAL */}
+            <Modal animationType="slide" transparent={true} visible={isCityPickerVisible} onRequestClose={() => setIsCityPickerVisible(false)}>
+                <View style={styles.modalOverlayContainer}>
+                    <View style={styles.modalContentBoxCard}>
+                        <View style={styles.mapHeaderRow}>
+                            <Text style={styles.modalTitleHeader}>Select Work City / Location</Text>
+                            <TouchableOpacity onPress={() => setIsCityPickerVisible(false)}>
+                                <Ionicons name="close" size={22} color="#101828" />
+                            </TouchableOpacity>
+                        </View>
+                        <Text style={styles.modalSubTitleHeader}>Select a preset location to auto-fill coordinates & multilingual names:</Text>
+
+                        <TouchableOpacity style={styles.cityPresetItem} onPress={() => handleSelectCityPreset('Multan', 30.1575, 71.5249, 'ملتان مین آفس', 'مكتب ملتان الرئيسي')}>
+                            <Ionicons name="business" size={18} color="#0B6655" style={{ marginRight: 10 }} />
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.cityNameText}>Multan (Madani Park Site)</Text>
+                                <Text style={styles.cityCoordSub}>Lat: 30.1575, Lng: 71.5249</Text>
+                            </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity style={styles.cityPresetItem} onPress={() => handleSelectCityPreset('Lahore', 31.5497, 74.3436, 'لاہور گلبرگ برانچ', 'فرع لاهور گلبرگ')}>
+                            <Ionicons name="business" size={18} color="#0B6655" style={{ marginRight: 10 }} />
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.cityNameText}>Lahore (Gulberg Branch)</Text>
+                                <Text style={styles.cityCoordSub}>Lat: 31.5497, Lng: 74.3436</Text>
+                            </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity style={styles.cityPresetItem} onPress={() => handleSelectCityPreset('Islamabad', 33.6844, 73.0479, 'اسلام آباد بلیو área', 'منطقة إسلام آباد الأزرق')}>
+                            <Ionicons name="business" size={18} color="#0B6655" style={{ marginRight: 10 }} />
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.cityNameText}>Islamabad (Blue Area)</Text>
+                                <Text style={styles.cityCoordSub}>Lat: 33.6844, Lng: 73.0479</Text>
+                            </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity 
+                            style={styles.customCoordBtn} 
+                            onPress={() => {
+                                setIsCityPickerVisible(false);
+                                setLocNameEn('Custom Site');
+                                setLocNameUr('کسٹم سائٹ');
+                                setLocNameAr('موقع مخصص');
+                                setLocCity('Multan');
+                                setIsAddLocModalVisible(true);
+                            }}
+                        >
+                            <Text style={styles.customCoordBtnText}>Or Enter Custom Coordinates Manually</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* ADD LOCATION DETAILS & RADIUS MODAL */}
+            <Modal animationType="slide" transparent={true} visible={isAddLocModalVisible} onRequestClose={() => setIsAddLocModalVisible(false)}>
+                <View style={styles.modalOverlayContainer}>
+                    <View style={styles.modalContentBoxCard}>
+                        <Text style={styles.modalTitleHeader}>Configure Geofence Details</Text>
+                        <Text style={styles.modalSubTitleHeader}>Set multilingual names & boundary radius</Text>
+
+                        <Text style={styles.inputLabelText}>Location Name (English) *</Text>
+                        <TextInput style={styles.textInputBoxField} placeholder="e.g. Madani Park Site" placeholderTextColor="#98A2B3" value={locNameEn} onChangeText={setLocNameEn} />
+
+                        <Text style={styles.inputLabelText}>Location Name (Urdu - اردو)</Text>
+                        <TextInput style={styles.textInputBoxField} placeholder="مثال: مدنی پارک سائٹ" placeholderTextColor="#98A2B3" value={locNameUr} onChangeText={setLocNameUr} />
+
+                        <Text style={styles.inputLabelText}>Location Name (Arabic - العربية)</Text>
+                        <TextInput style={styles.textInputBoxField} placeholder="مثال: موقع حديقة مدني" placeholderTextColor="#98A2B3" value={locNameAr} onChangeText={setLocNameAr} />
+
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                            <View style={{ flex: 1, marginRight: 6 }}>
+                                <Text style={styles.inputLabelText}>Latitude *</Text>
+                                <TextInput style={styles.textInputBoxField} keyboardType="numeric" value={locLat} onChangeText={setLocLat} />
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 6 }}>
+                                <Text style={styles.inputLabelText}>Longitude *</Text>
+                                <TextInput style={styles.textInputBoxField} keyboardType="numeric" value={locLng} onChangeText={setLocLng} />
+                            </View>
+                        </View>
+
+                        <Text style={styles.inputLabelText}>Boundary Radius (Meters) *</Text>
+                        <TextInput style={styles.textInputBoxField} placeholder="500" placeholderTextColor="#98A2B3" keyboardType="numeric" value={locRadius} onChangeText={setLocRadius} />
+                        <Text style={styles.radiusHintText}>Employees must be within this meter range to check-in.</Text>
+
+                        <View style={[styles.modalActionsRowButtons, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setIsAddLocModalVisible(false)}>
+                                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveNewLocation}>
+                                <Text style={styles.modalSaveBtnText}>Save Location</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -493,31 +675,53 @@ const styles = StyleSheet.create({
     quickActionCardsRow: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -4, width: '100%' },
     quickActionBoxDark: { flex: 1, backgroundColor: '#2C4A42', borderRadius: 16, paddingVertical: 18, paddingHorizontal: 16, marginHorizontal: 4, justifyContent: 'center', alignItems: 'center', shadowColor: '#101828', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
     quickActionBoxGreen: { flex: 1, backgroundColor: '#7C9A8E', borderRadius: 16, paddingVertical: 18, paddingHorizontal: 16, marginHorizontal: 4, justifyContent: 'center', alignItems: 'center', shadowColor: '#101828', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
-    actionButtonInnerContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-    quickActionTitleDark: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-    emptyStateContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#EAE5DF', width: '100%' },
-    emptyStateText: { fontSize: 14, color: '#667085', fontWeight: '500', marginTop: 12 },
-    employeeCardBox: { backgroundColor: '#FFFFFF', borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#EAE5DF', overflow: 'hidden', width: '100%' },
-    employeeCardMain: { flexDirection: 'row', alignItems: 'center', padding: 16 },
-    employeeAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F2F4F7' },
+    actionButtonInnerContent: { flexDirection: 'row', alignItems: 'center' },
+    quickActionTitleDark: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+    geofenceHeaderRowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: 16 },
+    addLocationPrimaryBtn: { backgroundColor: '#0B6655', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
+    addLocationBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+    locationItemCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#EAE5DF', width: '100%' },
+    locationHeaderRow: { flexDirection: 'row', alignItems: 'center' },
+    locationIconFrame: { width: 36, height: 36, borderRadius: 8, backgroundColor: '#E6F4F1', justifyContent: 'center', alignItems: 'center' },
+    locationNameText: { fontSize: 15, fontWeight: '700', color: '#101828' },
+    locationCoordinatesText: { fontSize: 12, color: '#667085', marginTop: 2 },
+    locSubLangText: { fontSize: 11, color: '#0B6655', marginTop: 2, fontWeight: '600' },
+    radiusTag: { backgroundColor: '#F2F4F7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+    radiusTagText: { fontSize: 12, fontWeight: '700', color: '#344054' },
+    emptyStateContainerCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 14, padding: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#EAE5DF', marginTop: 10 },
+    emptyStateText: { fontSize: 13, color: '#667085', marginTop: 8 },
+    employeeCardBox: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#EAE5DF', width: '100%' },
+    employeeCardMain: { flexDirection: 'row', alignItems: 'center' },
+    employeeAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#E2E8F0' },
     employeeNameText: { fontSize: 15, fontWeight: '700', color: '#101828' },
     employeeSubText: { fontSize: 12, color: '#667085', marginTop: 2 },
-    employeeCardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#FAF7F2', borderTopWidth: 1, borderTopColor: '#EAE5DF' },
-    statusCapsuleBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+    employeeCardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F2F4F7' },
+    statusCapsuleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, flexDirection: 'row', alignItems: 'center' },
     badgeActiveBg: { backgroundColor: '#ECFDF3' },
     badgeBlockedBg: { backgroundColor: '#FEF3F2' },
     badgePendingBg: { backgroundColor: '#FFFAEB' },
     statusDotMarker: { width: 6, height: 6, borderRadius: 3 },
     statusCapsuleText: { fontSize: 11, fontWeight: '700' },
-    actionToggleButton: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 6, backgroundColor: '#FFFFFF', borderWidth: 1 },
-    blockBtnStyle: { borderColor: '#FECDCA' },
-    unblockBtnStyle: { borderColor: '#A3E635' },
+    actionToggleButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+    blockBtnStyle: { backgroundColor: '#FEF3F2' },
+    unblockBtnStyle: { backgroundColor: '#ECFDF3' },
     actionToggleText: { fontSize: 12, fontWeight: '700' },
-    locationItemCard: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#EAE5DF', width: '100%' },
-    locationHeaderRow: { flexDirection: 'row', alignItems: 'center' },
-    locationIconFrame: { width: 38, height: 38, borderRadius: 8, backgroundColor: '#F4FBF9', justifyContent: 'center', alignItems: 'center' },
-    locationNameText: { fontSize: 15, fontWeight: '700', color: '#101828' },
-    locationCoordinatesText: { fontSize: 12, color: '#667085', marginTop: 2 },
-    radiusTag: { backgroundColor: '#F4FBF9', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#E6F4F1' },
-    radiusTagText: { fontSize: 11, fontWeight: '700', color: '#0B6655' }
+    modalOverlayContainer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+    modalContentBoxCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, width: '100%' },
+    mapHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+    cityPresetItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderColor: '#F2F4F7' },
+    cityNameText: { fontSize: 14, fontWeight: '700', color: '#101828' },
+    cityCoordSub: { fontSize: 11, color: '#667085', marginTop: 2 },
+    customCoordBtn: { marginTop: 14, paddingVertical: 10, alignItems: 'center' },
+    customCoordBtnText: { color: '#0B6655', fontWeight: '700', fontSize: 13 },
+    modalTitleHeader: { fontSize: 18, fontWeight: '800', color: '#101828', marginBottom: 4 },
+    modalSubTitleHeader: { fontSize: 12, color: '#667085', marginBottom: 14 },
+    inputLabelText: { fontSize: 12, fontWeight: '700', color: '#344054', marginBottom: 4, marginTop: 8 },
+    textInputBoxField: { backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 10, height: 42, paddingHorizontal: 12, fontSize: 13, color: '#101828' },
+    radiusHintText: { fontSize: 10, color: '#667085', marginTop: 3 },
+    modalActionsRowButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 16 },
+    modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16, marginRight: 10 },
+    modalCancelBtnText: { color: '#667085', fontWeight: '700', fontSize: 14 },
+    modalSaveBtn: { backgroundColor: '#0B6655', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10 },
+    modalSaveBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 }
 });

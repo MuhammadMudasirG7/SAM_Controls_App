@@ -6,16 +6,6 @@ import { translations, getGlobalLang, subscribeLang } from '../../../i18n';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// 🎯 Target Office Location: Madni Park, Gulshan Town, Multan
-const TARGET_SITE = {
-    latitude: 30.20323,
-    longitude: 71.51481,
-    name: "Madni Park, Gulshan Town",
-    address: "New Multan, Multan, Pakistan"
-};
-
-const ALLOWED_RADIUS = 500;
-
 function calculateDistance(lat1, lon1, lat2, lon2) {
     const R = 6371e3;
     const phi1 = (lat1 * Math.PI) / 180;
@@ -34,9 +24,18 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
     const [gpsAccuracy, setGpsAccuracy] = useState(0);
     const [punchTime, setPunchTime] = useState('--:--');
     const [currentCoordinates, setCurrentCoordinates] = useState(null);
+    const [targetSite, setTargetSite] = useState({
+        latitude: 30.20323,
+        longitude: 71.51481,
+        name: "Madni Park, Gulshan Town",
+        address: "New Multan, Multan, Pakistan",
+        boundaryRadius: 500
+    });
 
     const appStateRef = useRef(AppState.currentState);
     const radarPulse = useRef(new Animated.Value(0)).current;
+
+    const cleanBaseUrl = (serverAddress || 'http://192.168.100.199:8081').replace(/\/+$/, '');
 
     useEffect(() => {
         const unsubscribe = subscribeLang((newLang) => {
@@ -45,7 +44,7 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
         return () => unsubscribe();
     }, []);
 
-    const t = translations[currentLang];
+    const t = translations[currentLang] || translations.en || {};
     const isRtl = currentLang === 'ur' || currentLang === 'ar';
 
     useEffect(() => {
@@ -62,6 +61,27 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
     const initLocationCheck = async () => {
         setViewState('loading');
         try {
+            // 1. Fetch Admin Synced Locations from Backend first
+            let activeTarget = targetSite;
+            try {
+                const res = await fetch(`${cleanBaseUrl}/api/admin/locations`);
+                const json = await res.json();
+                if (json.success && json.locations && json.locations.length > 0) {
+                    const loc = json.locations[0]; // Pick primary admin location
+                    const displayName = currentLang === 'ur' ? (loc.urduName || loc.name) : currentLang === 'ar' ? (loc.arabicName || loc.name) : loc.name;
+                    activeTarget = {
+                        latitude: loc.latitude,
+                        longitude: loc.longitude,
+                        name: displayName,
+                        address: `${loc.city || ''}, ${loc.country || 'Pakistan'}`,
+                        boundaryRadius: loc.boundaryRadius || 500
+                    };
+                    setTargetSite(activeTarget);
+                }
+            } catch (err) {
+                console.log("Using fallback target site due to network error", err);
+            }
+
             let { status } = await Location.getForegroundPermissionsAsync();
             if (status !== 'granted') {
                 const askPermission = await Location.requestForegroundPermissionsAsync();
@@ -80,10 +100,10 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
             setCurrentCoordinates(coords);
             setGpsAccuracy(coords.accuracy || 0);
 
-            const distance = calculateDistance(coords.latitude, coords.longitude, TARGET_SITE.latitude, TARGET_SITE.longitude);
+            const distance = calculateDistance(coords.latitude, coords.longitude, activeTarget.latitude, activeTarget.longitude);
             setDistanceAway(distance);
 
-            if (distance <= ALLOWED_RADIUS) {
+            if (distance <= activeTarget.boundaryRadius) {
                 setViewState('within_range');
             } else {
                 setViewState('low_accuracy');
@@ -105,14 +125,13 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
     }, []);
 
     const triggerCheckOutSubmit = async () => {
-        if (!currentCoordinates || distanceAway > ALLOWED_RADIUS || isSubmitting) return;
+        if (!currentCoordinates || distanceAway > targetSite.boundaryRadius || isSubmitting) return;
         setIsSubmitting(true);
         const now = new Date();
         const formattedTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         const formattedDate = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
         try {
-            const cleanBaseUrl = (serverAddress || 'http://192.168.100.199:8081').replace(/\/+$/, '');
             const response = await fetch(`${cleanBaseUrl}/api/attendance/punch`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -154,13 +173,13 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
                 <TouchableOpacity onPress={onBack} style={styles.headerBackArrowLink}>
                     <Ionicons name={isRtl ? "chevron-forward" : "chevron-back"} size={20} color="#344054" />
                 </TouchableOpacity>
-                <Text style={styles.navBarHeadingCenterTitle}>{t.checkOutScreenTitle}</Text>
+                <Text style={styles.navBarHeadingCenterTitle}>{t.checkOutScreenTitle || 'Check-out'}</Text>
                 <View style={styles.headerRightBoxSpace} />
             </View>
 
             {(viewState === 'within_range' || viewState === 'success') && (
                 <View style={[styles.topGreenStatusAlertInlineStrip, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                    <Text style={styles.topGreenStatusAlertInlineStripText}>{t.insideBoundaryText}</Text>
+                    <Text style={styles.topGreenStatusAlertInlineStripText}>{t.insideBoundaryText || 'Inside office boundary range'}</Text>
                     <Ionicons name="checkmark-circle" size={16} color="#0B6655" />
                 </View>
             )}
@@ -217,59 +236,65 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
                 </View>
 
                 <View style={styles.statusDescriptionTextArea}>
-                    {viewState === 'loading' && <Text style={styles.mainStatusAlertTitleText}>{t.loadingLocation}</Text>}
+                    {viewState === 'loading' && <Text style={styles.mainStatusAlertTitleText}>{t.loadingLocation || 'Fetching location...'}</Text>}
                     {viewState === 'no_permission' && (
                         <>
-                            <Text style={styles.mainStatusAlertTitleText}>{t.locationPermissionNeeded}</Text>
-                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.allowLocationPerms}</Text>
+                            <Text style={styles.mainStatusAlertTitleText}>{t.locationPermissionNeeded || 'Location Permission Needed'}</Text>
+                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.allowLocationPerms || 'Please allow location access.'}</Text>
                         </>
                     )}
                     {viewState === 'gps_off' && (
                         <>
-                            <Text style={styles.mainStatusAlertTitleText}>{t.locationServicesOff}</Text>
-                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.turnOnGps}</Text>
+                            <Text style={styles.mainStatusAlertTitleText}>{t.locationServicesOff || 'Location Services Off'}</Text>
+                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.turnOnGps || 'Please turn on GPS.'}</Text>
                         </>
                     )}
                     {viewState === 'low_accuracy' && (
                         <>
-                            <Text style={[styles.mainStatusAlertTitleText, { color: '#B24E00' }]}>{t.outsideRange}</Text>
-                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.distanceAwayText(Math.round(distanceAway))}</Text>
+                            <Text style={[styles.mainStatusAlertTitleText, { color: '#B24E00' }]}>{t.outsideRange || 'Outside Office Range'}</Text>
+                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>
+                                {typeof t.distanceAwayText === 'function' ? t.distanceAwayText(Math.round(distanceAway)) : `You are ${Math.round(distanceAway)}m away.`}
+                            </Text>
                         </>
                     )}
                     {viewState === 'network_error' && (
                         <>
-                            <Text style={[styles.mainStatusAlertTitleText, { color: '#D92D20' }]}>{t.connectionError}</Text>
-                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.checkInternet}</Text>
+                            <Text style={[styles.mainStatusAlertTitleText, { color: '#D92D20' }]}>{t.connectionError || 'Connection Error'}</Text>
+                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.checkInternet || 'Please check connection.'}</Text>
                         </>
                     )}
                     {viewState === 'within_range' && (
                         <>
-                            <Text style={[styles.mainStatusAlertTitleText, { color: '#0B6655' }]}>{t.withinRange}</Text>
-                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.youCanCheckIn}</Text>
+                            <Text style={[styles.mainStatusAlertTitleText, { color: '#0B6655' }]}>{t.withinRange || 'Within Range'}</Text>
+                            <Text style={[styles.subStatusInstructionBodyText, { textAlign: isRtl ? 'right' : 'center' }]}>{t.youCanCheckIn || 'You can check-out now.'}</Text>
                         </>
                     )}
                     {viewState === 'success' && (
                         <>
-                            <Text style={[styles.mainStatusAlertTitleText, { color: '#0B6655' }]}>{t.checkedIn}</Text>
+                            <Text style={[styles.mainStatusAlertTitleText, { color: '#0B6655' }]}>{t.checkedIn || 'Checked Out'}</Text>
                             <Text style={styles.clockBigTickingText}>{punchTime}</Text>
-                            <Text style={styles.serverInfoMetaTagsSubtext}>{t.serverTimeSource}</Text>
+                            <Text style={styles.serverInfoMetaTagsSubtext}>{t.serverTimeSource || 'Recorded successfully'}</Text>
                         </>
                     )}
                 </View>
 
                 <View style={[styles.workSiteWhiteInformationCardBox, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                     <View style={[styles.workSiteCardLeftBlockRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                        <View style={[styles.fileIconBadgeContainerSpace, { [isRtl ? 'marginLeft' : 'marginRight']: 12, [isRtl ? 'marginRight' : 'marginLeft']: 0 }]}>
+                        <View style={[styles.fileIconBadgeContainerSpace, { [isRtl ? 'marginLeft' : 'marginRight']: 12 }]}>
                             <Ionicons name="document-text-outline" size={20} color="#0B6655" />
                         </View>
                         <View style={[styles.workSiteDetailsTextContent, { alignItems: isRtl ? 'flex-end' : 'flex-start' }]}>
-                            <Text style={styles.workSiteLabelHeader}>{t.workSite}</Text>
-                            <Text style={[styles.workSiteRealNameTitle, { textAlign: isRtl ? 'right' : 'left' }]}>{TARGET_SITE.name}</Text>
-                            <Text style={[styles.workSiteAddressStringLabel, { textAlign: isRtl ? 'right' : 'left' }]}>{TARGET_SITE.address}</Text>
-                            <Text style={[styles.gpsAccuracyRealTimeMetricsMetaText, { textAlign: isRtl ? 'right' : 'left' }]}>{t.distanceAwayMeta(Math.round(distanceAway), Math.round(gpsAccuracy))}</Text>
+                            <Text style={styles.workSiteLabelHeader}>{t.workSite || 'Work Site'}</Text>
+                            <Text style={[styles.workSiteRealNameTitle, { textAlign: isRtl ? 'right' : 'left' }]}>{targetSite.name}</Text>
+                            <Text style={[styles.workSiteAddressStringLabel, { textAlign: isRtl ? 'right' : 'left' }]}>{targetSite.address}</Text>
+                            <Text style={[styles.gpsAccuracyRealTimeMetricsMetaText, { textAlign: isRtl ? 'right' : 'left' }]}>
+                                {typeof t.distanceAwayMeta === 'function' 
+                                    ? t.distanceAwayMeta(Math.round(distanceAway), Math.round(gpsAccuracy)) 
+                                    : `Distance: ${Math.round(distanceAway)}m (Max: ${targetSite.boundaryRadius}m) · ±${Math.round(gpsAccuracy)}m accuracy`}
+                            </Text>
                         </View>
                     </View>
-                    <Ionicons name="navigate-outline" size={18} color="#0B6655" style={[styles.navigationArrowCompassIcon, { [isRtl ? 'marginRight' : 'marginLeft']: 0, [isRtl ? 'marginLeft' : 'marginRight']: 2 }]} />
+                    <Ionicons name="navigate-outline" size={18} color="#0B6655" style={[styles.navigationArrowCompassIcon, { [isRtl ? 'marginLeft' : 'marginRight']: 2 }]} />
                 </View>
 
                 <View style={styles.actionFixedFooterButtonsContainer}>
@@ -278,11 +303,11 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
                             {isSubmitting ? (
                                 <View style={[styles.buttonLoaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                                     <ActivityIndicator size="small" color="#FFFFFF" style={{ [isRtl ? 'marginLeft' : 'marginRight']: 8 }} />
-                                    <Text style={styles.primaryActionButtonTextLabel}>{t.checkingOutBtn}</Text>
+                                    <Text style={styles.primaryActionButtonTextLabel}>{t.checkingOutBtn || 'Checking out...'}</Text>
                                 </View>
                             ) : (
                                 <>
-                                    <Text style={styles.primaryActionButtonTextLabel}>{t.checkOutBtn}</Text>
+                                    <Text style={styles.primaryActionButtonTextLabel}>{t.checkOutBtn || 'Check-out'}</Text>
                                     <Text style={[styles.buttonInlineTimeTrackerText, { [isRtl ? 'marginRight' : 'marginLeft']: 8 }]}>{currentButtonTime}</Text>
                                 </>
                             )}
@@ -290,36 +315,36 @@ export default function CheckOutScreen({ onBack, employeeId, serverAddress }) {
                     )}
                     {(viewState === 'no_permission' || viewState === 'gps_off') && (
                         <TouchableOpacity style={styles.primaryActionButtonNode} onPress={() => Linking.openSettings()}>
-                            <Text style={styles.primaryActionButtonTextLabel}>{t.openSettingsBtn}</Text>
+                            <Text style={styles.primaryActionButtonTextLabel}>{t.openSettingsBtn || 'Open Settings'}</Text>
                         </TouchableOpacity>
                     )}
                     {viewState === 'low_accuracy' && (
                         <>
                             <TouchableOpacity style={[styles.primaryActionButtonNode, { backgroundColor: '#BCD6D1' }]} disabled>
-                                <Text style={styles.primaryActionButtonTextLabel}>{t.checkOutBtn}</Text>
+                                <Text style={styles.primaryActionButtonTextLabel}>{t.checkOutBtn || 'Check-out'}</Text>
                                 <Text style={[styles.buttonInlineTimeTrackerText, { [isRtl ? 'marginRight' : 'marginLeft']: 8 }]}>{currentButtonTime}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={[styles.secondaryButtonOutlineRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]} onPress={initLocationCheck}>
                                 <Ionicons name="navigate-outline" size={16} color="#344054" style={{ [isRtl ? 'marginLeft' : 'marginRight']: 6 }} />
-                                <Text style={styles.secondaryButtonOutlineRowText}>{t.checkLocationAgain}</Text>
+                                <Text style={styles.secondaryButtonOutlineRowText}>{t.checkLocationAgain || 'Check Location Again'}</Text>
                             </TouchableOpacity>
                         </>
                     )}
                     {viewState === 'network_error' && (
                         <TouchableOpacity style={styles.primaryActionButtonNode} onPress={initLocationCheck}>
-                            <Text style={styles.primaryActionButtonTextLabel}>{t.tryAgainBtn}</Text>
+                            <Text style={styles.primaryActionButtonTextLabel}>{t.tryAgainBtn || 'Try Again'}</Text>
                         </TouchableOpacity>
                     )}
                     {viewState === 'success' && (
                         <TouchableOpacity style={styles.primaryActionButtonNode} onPress={onBack}>
-                            <Text style={styles.primaryActionButtonTextLabel}>{t.doneBtn}</Text>
+                            <Text style={styles.primaryActionButtonTextLabel}>{t.doneBtn || 'Done'}</Text>
                         </TouchableOpacity>
                     )}
                     <View style={[styles.hourlyPresenceStickyBannerBox, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                         <Ionicons name="time-outline" size={16} color="#0B6655" style={{ [isRtl ? 'marginLeft' : 'marginRight']: 6 }} />
-                        <Text style={[styles.hourlyPresenceBannerLabelText, { textAlign: isRtl ? 'right' : 'left' }]}>{t.hourlyPresenceCheckoutNotice}</Text>
+                        <Text style={[styles.hourlyPresenceBannerLabelText, { textAlign: isRtl ? 'right' : 'left' }]}>{t.hourlyPresenceCheckoutNotice || 'Hourly presence monitoring is active'}</Text>
                     </View>
-                    <Text style={[styles.bottomLegalInstructionDisclaimerNote, { textAlign: isRtl ? 'right' : 'center' }]}>{t.legalDisclaimer}</Text>
+                    <Text style={[styles.bottomLegalInstructionDisclaimerNote, { textAlign: isRtl ? 'right' : 'center' }]}>{t.legalDisclaimer || 'The server checks your location and records the time.'}</Text>
                 </View>
             </ScrollView>
         </View>

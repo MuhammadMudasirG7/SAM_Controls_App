@@ -28,11 +28,10 @@ export default function App() {
   const [currentLang, setCurrentLang] = useState(getGlobalLang());
   const [currentScreen, setCurrentScreen] = useState('login');
   const [loginState, setLoginState] = useState('default');
-  const [serverAddress, setServerAddress] = useState('http://192.168.100.199:8081');
+  const [serverAddress, setServerAddress] = useState('http://192.168.1.11:8081h');
   const [biometricTargetType, setBiometricTargetType] = useState('fingerprint');
   const [savedEmployeeId, setSavedEmployeeId] = useState('EMP-10482');
   const [globalUserData, setGlobalUserData] = useState(null);
-
   useEffect(() => {
     const unsubscribe = subscribeLang((newLang) => {
       setCurrentLang(newLang);

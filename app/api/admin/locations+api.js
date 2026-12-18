@@ -15,7 +15,7 @@ export async function POST(request) {
     try {
         await dbConnect();
         const body = await request.json();
-        const { name, code, city, latitude, longitude, boundaryRadius, hourlyPresenceAllowed } = body;
+        const { name, urduName, arabicName, code, city, latitude, longitude, boundaryRadius, hourlyPresenceAllowed } = body;
 
         if (!name || latitude === undefined || longitude === undefined) {
             return Response.json({ success: false, error: 'Name, Latitude and Longitude are required' }, { status: 400 });
@@ -23,6 +23,8 @@ export async function POST(request) {
 
         const newLocation = new Location({
             name,
+            urduName: urduName || '',
+            arabicName: arabicName || '',
             code: code || `LOC-${Math.floor(100 + Math.random() * 900)}`,
             city: city || 'Multan',
             latitude: parseFloat(latitude),
