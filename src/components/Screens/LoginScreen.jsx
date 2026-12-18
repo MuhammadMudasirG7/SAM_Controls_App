@@ -7,9 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
-  Platform,
-  TouchableWithoutFeedback,
-  Keyboard
+  Platform
 } from 'react-native';
 
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -231,243 +229,221 @@ export default function LoginScreen({
       style={styles.mainWrapper}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContainer}
-          bounces={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.contentWrapper}>
-            <View style={styles.screenCard}>
-              <View style={styles.header}>
-                <Text style={styles.logoText}>SAM</Text>
-                <Text style={styles.subLogoText}>CONTROLS</Text>
-              </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.contentWrapper}>
+          <View style={styles.screenCard}>
+            <View style={styles.header}>
+              <Text style={styles.logoText}>SAM</Text>
+              <Text style={styles.subLogoText}>CONTROLS</Text>
+            </View>
 
-              <View
+            <View
+              style={[
+                styles.welcomeSection,
+                { alignItems: isRtl ? 'flex-end' : 'center' }
+              ]}
+            >
+              <Text
                 style={[
-                  styles.welcomeSection,
-                  { alignItems: isRtl ? 'flex-end' : 'center' }
+                  styles.welcomeTitle,
+                  { textAlign: isRtl ? 'right' : 'center' }
                 ]}
               >
-                <Text
-                  style={[
-                    styles.welcomeTitle,
-                    { textAlign: isRtl ? 'right' : 'center' }
-                  ]}
+                {t.welcomeBackTitle}
+              </Text>
+
+              <Text
+                style={[
+                  styles.welcomeSubtitle,
+                  { textAlign: isRtl ? 'right' : 'center' }
+                ]}
+              >
+                {t.welcomeBackSubtitle}
+              </Text>
+            </View>
+
+            {loginState === 'password_wrong' && (
+              <LoginAlert message={t.loginAlertIncorrect(attempts)} />
+            )}
+
+            {loginState === 'locked_out' && (
+              <LoginAlert type="lock" message={t.loginAlertLocked} />
+            )}
+
+            <View style={styles.formContainer}>
+              <LoginInput
+                label={t.employeeIdLabel || 'Employee ID'}
+                iconName="user"
+                placeholder="EMP-10482"
+                value={employeeId}
+                onChangeText={setEmployeeId}
+                isError={loginState === 'password_wrong'}
+                editable={loginState !== 'locked_out'}
+              />
+
+              <LoginInput
+                label={t.passwordLabel}
+                iconName="lock"
+                placeholder={
+                  loginState === 'default'
+                    ? '••••••••'
+                    : t.passwordPlaceholder
+                }
+                secureTextEntry={!showPassword}
+                value={password}
+                onChangeText={setPassword}
+                isError={loginState === 'password_wrong'}
+                editable={loginState !== 'locked_out'}
+              >
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
                 >
-                  {t.welcomeBackTitle}
-                </Text>
-
-                <Text
-                  style={[
-                    styles.welcomeSubtitle,
-                    { textAlign: isRtl ? 'right' : 'center' }
-                  ]}
-                >
-                  {t.welcomeBackSubtitle}
-                </Text>
-              </View>
-
-              {loginState === 'password_wrong' && (
-                <LoginAlert message={t.loginAlertIncorrect(attempts)} />
-              )}
-
-              {loginState === 'locked_out' && (
-                <LoginAlert type="lock" message={t.loginAlertLocked} />
-              )}
-
-              <View style={styles.formContainer}>
-                <LoginInput
-                  label={t.employeeIdLabel || 'Employee ID'}
-                  iconName="user"
-                  placeholder="EMP-10482"
-                  value={employeeId}
-                  onChangeText={setEmployeeId}
-                  isError={loginState === 'password_wrong'}
-                  editable={loginState !== 'locked_out'}
-                />
-
-                <LoginInput
-                  label={t.passwordLabel}
-                  iconName="lock"
-                  placeholder={
-                    loginState === 'default'
-                      ? '••••••••'
-                      : t.passwordPlaceholder
-                  }
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  onChangeText={setPassword}
-                  isError={loginState === 'password_wrong'}
-                  editable={loginState !== 'locked_out'}
-                >
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(!showPassword)}
-                  >
-                    <Feather
-                      name={showPassword ? 'eye' : 'eye-off'}
-                      size={18}
-                      color="#667085"
-                    />
-                  </TouchableOpacity>
-                </LoginInput>
-                 
+                  <Feather
+                    name={showPassword ? 'eye' : 'eye-off'}
+                    size={18}
+                    color="#667085"
+                  />
+                </TouchableOpacity>
+              </LoginInput>
+               
+              <View
+                style={[
+                  styles.controlsRow,
+                  { flexDirection: isRtl ? 'row-reverse' : 'row' }
+                ]}
+              >
                 <View
                   style={[
-                    styles.controlsRow,
+                    styles.checkboxContainer,
                     { flexDirection: isRtl ? 'row-reverse' : 'row' }
                   ]}
                 >
-                  <TouchableOpacity
+                  <View
                     style={[
-                      styles.checkboxContainer,
-                      { flexDirection: isRtl ? 'row-reverse' : 'row' }
+                      styles.checkboxChecked,
+                      isRtl
+                        ? { marginLeft: 8, marginRight: 0 }
+                        : { marginRight: 8, marginLeft: 0 }
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.checkboxChecked,
-                        isRtl
-                          ? { marginLeft: 8, marginRight: 0 }
-                          : { marginRight: 8, marginLeft: 0 }
-                      ]}
-                    >
-                      <Ionicons
-                        name="checkmark"
-                        size={12}
-                        color="#FFFFFF"
-                      />
-                    </View>
+                    <Ionicons
+                      name="checkmark"
+                      size={12}
+                      color="#FFFFFF"
+                    />
+                  </View>
 
-                    <Text style={styles.checkboxLabel}>
-                      {t.rememberMe}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity onPress={onNavigateToForgot}>
-                    <Text style={styles.forgotPasswordText}>
-                      {t.forgotPassTitle || 'Forgot password?'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.checkboxLabel}>
+                    {t.rememberMe}
+                  </Text>
                 </View>
 
-                <TouchableOpacity
-                  style={[
-                    styles.loginButton,
-                    loginState === 'locked_out' && styles.disabledButton
-                  ]}
-                  disabled={loginState === 'locked_out'}
-                  onPress={handleLoginSubmit}
-                >
-                  <Text style={styles.loginButtonText}>
-                    {t.loginBtn}
+                <TouchableOpacity onPress={onNavigateToForgot}>
+                  <Text style={styles.forgotPasswordText}>
+                    {t.forgotPassTitle || 'Forgot password?'}
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              {isBiometricEnrolled && (
-                <View style={styles.biometricContainer}>
-                  <View
-                    style={[
-                      styles.dividerRow,
-                      { flexDirection: isRtl ? 'row-reverse' : 'row' }
-                    ]}
-                  >
-                    <View style={styles.dividerLine} />
+              <TouchableOpacity
+                style={[
+                  styles.loginButton,
+                  loginState === 'locked_out' && styles.disabledButton
+                ]}
+                disabled={loginState === 'locked_out'}
+                onPress={handleLoginSubmit}
+              >
+                <Text style={styles.loginButtonText}>
+                  {t.loginBtn}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
-                    <Text style={styles.dividerText}>
-                      {t.orDivider}
-                    </Text>
-
-                    <View style={styles.dividerLine} />
-                  </View>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.secureLoginButton,
-                      { flexDirection: isRtl ? 'row-reverse' : 'row' }
-                    ]}
-                    onPress={handleSecureLoginBypass}
-                  >
-                    <Ionicons
-                      name="finger-print-outline"
-                      size={20}
-                      color="#0B6655"
-                      style={[
-                        isRtl
-                          ? { marginLeft: 8 }
-                          : { marginRight: 8 }
-                      ]}
-                    />
-
-                    <Text style={styles.secureLoginText}>
-                      {t.secureLoginBtn}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              <View style={styles.mdmFooter}>
+            {isBiometricEnrolled && (
+              <View style={styles.biometricContainer}>
                 <View
                   style={[
-                    styles.mdmLine,
+                    styles.dividerRow,
                     { flexDirection: isRtl ? 'row-reverse' : 'row' }
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.serverAddressText,
-                      {
-                        [isRtl ? 'marginLeft' : 'marginRight']: 6,
-                        [isRtl ? 'marginRight' : 'marginLeft']: 0
-                      }
-                    ]}
-                  >
-                    {serverAddress || '192.168.100.199:8081'}
+                  <View style={styles.dividerLine} />
+
+                  <Text style={styles.dividerText}>
+                    {t.orDivider}
                   </Text>
 
-                  <TouchableOpacity onPress={onNavigateToSettings}>
-                    <Text
-                      style={[
-                        styles.settingsLinkText,
-                        {
-                          [isRtl ? 'marginRight' : 'marginLeft']: 6,
-                          [isRtl ? 'marginLeft' : 'marginRight']: 0
-                        }
-                      ]}
-                    >
-                      {t.serverSettingsLink}
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={styles.dividerLine} />
                 </View>
 
-                <View
+                <TouchableOpacity
                   style={[
-                    styles.mdmLine,
+                    styles.secureLoginButton,
                     { flexDirection: isRtl ? 'row-reverse' : 'row' }
                   ]}
+                  onPress={handleSecureLoginBypass}
                 >
                   <Ionicons
-                    name="shield-checkmark-outline"
-                    size={12}
-                    color="#98A2B3"
+                    name="finger-print-outline"
+                    size={20}
+                    color="#0B6655"
                     style={[
                       isRtl
-                        ? { marginLeft: 4 }
-                        : { marginRight: 4 }
+                        ? { marginLeft: 8 }
+                        : { marginRight: 8 }
                     ]}
                   />
 
-                  <Text style={styles.mdmText}>
-                    {t.appNameFooter}
+                  <Text style={styles.secureLoginText}>
+                    {t.secureLoginBtn}
                   </Text>
-                </View>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <View style={styles.mdmFooter}>
+              <View
+                style={[
+                  styles.mdmLine,
+                  { flexDirection: isRtl ? 'row-reverse' : 'row' }
+                ]}
+              >
+                <Text style={styles.serverAddressText}>
+                  {serverAddress || '192.168.100.199:8081'}
+                </Text>
+
+                <TouchableOpacity onPress={onNavigateToSettings}>
+                  <Text style={styles.settingsLinkText}>
+                    {t.serverSettingsLink}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View
+                style={[
+                  styles.mdmLine,
+                  { flexDirection: isRtl ? 'row-reverse' : 'row' }
+                ]}
+              >
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={12}
+                  color="#98A2B3"
+                  style={{ marginRight: 4 }}
+                />
+
+                <Text style={styles.mdmText}>
+                  {t.appNameFooter}
+                </Text>
               </View>
             </View>
           </View>
-        </ScrollView>
-      </TouchableWithoutFeedback>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -486,7 +462,6 @@ const styles = StyleSheet.create({
     paddingVertical: 30
   },
 
-  // Desktop par centered card, mobile par full available width
   contentWrapper: {
     width: '100%',
     maxWidth: 460,
@@ -665,14 +640,16 @@ const styles = StyleSheet.create({
 
   serverAddressText: {
     color: '#475467',
-    fontSize: 13
+    fontSize: 13,
+    marginRight: 6
   },
 
   settingsLinkText: {
     color: '#0B6655',
     fontSize: 13,
     fontWeight: '600',
-    textDecorationLine: 'underline'
+    textDecorationLine: 'underline',
+    marginLeft: 6
   },
 
   mdmText: {
